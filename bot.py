@@ -1,4 +1,4 @@
-# SFW bot.py
+# NSFW bot.py
 import os
 import io
 import json
@@ -23,6 +23,7 @@ except Exception:
 # ====== Config / ENV KEYS ======
 TOKEN = os.getenv("TOKEN", "")
 WAIFUIM_API_KEY = os.getenv("WAIFUIM_API_KEY", "")
+WAIFUIT_API_KEY = os.getenv("WAIFUIT_API_KEY", "")
 DANBOORU_USER = os.getenv("DANBOORU_USER", "")
 DANBOORU_API_KEY = os.getenv("DANBOORU_API_KEY", "")
 GELBOORU_API_KEY = os.getenv("GELBOORU_API_KEY", "")
@@ -34,20 +35,18 @@ TRUE_RANDOM = str(os.getenv("TRUE_RANDOM", "")).strip().lower() in ("1", "true",
 REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", "14"))
 DISCORD_MAX_UPLOAD = int(os.getenv("DISCORD_MAX_UPLOAD", str(8 * 1024 * 1024)))
 HEAD_SIZE_LIMIT = DISCORD_MAX_UPLOAD
-DATA_FILE = os.getenv("DATA_FILE", "data_sfw.json")
+DATA_FILE = os.getenv("DATA_FILE", "data_nsfw.json")
 AUTOSAVE_INTERVAL = int(os.getenv("AUTOSAVE_INTERVAL", "30"))
 FETCH_ATTEMPTS = int(os.getenv("FETCH_ATTEMPTS", "40"))
 MAX_USED_GIFS_PER_USER = int(os.getenv("MAX_USED_GIFS_PER_USER", "1000"))
 
 VC_IDS = [
-    1353875050809524267,
-    1353875404217253909,
-    1353882705246556220
+    int(os.getenv("VC_ID_1", "1409170559337762980")),
 ]
 VC_CHANNEL_ID = int(os.getenv("VC_CHANNEL_ID", "1371916812903780573"))
 
 logging.basicConfig(level=logging.DEBUG if DEBUG_FETCH else logging.INFO)
-logger = logging.getLogger("spiciest-sfw")
+logger = logging.getLogger("spiciest-nsfw")
 
 # ====== Helpers & Filters ======
 _token_split_re = re.compile(r"[^a-z0-9]+")
@@ -61,17 +60,14 @@ ILLEGAL_TAGS = [
 BLOCKED_TAGS = [
     "futanari", "futa", "dickgirl", "shemale", "transgender", "newhalf",
     "yaoi", "gay", "male", "femboy", "trap", "otoko_no_ko", "crossdressing",
-    "penis", "bara", "3d", "real", "photo", "cosplay", "irl",
-    "nude", "naked", "nipples", "pussy", "vagina", "sex", "cum", "anal", "oral",
-    "hentai", "xxx", "explicit", "masturbation", "penetration"
+    "penis", "bara", "3d", "real", "photo", "cosplay", "irl"
 ]
 
-FILENAME_BLOCK_KEYWORDS = ["nude", "naked", "hentai", "sex", "cum", "pussy"]
+FILENAME_BLOCK_KEYWORDS = ["scat", "fisting", "bestiality"]
 
 EXCLUDE_TAGS = [
     "loli", "shota", "child", "minor", "underage", "young", "schoolgirl", "age_gap",
-    "futa", "futanari", "shemale", "dickgirl", "femboy", "trap",
-    "gay", "yaoi", "male", "man", "boy", "penis"
+    "pedo", "pedophile", "bestiality", "zoophilia"
 ]
 
 def _normalize_text(s: str) -> str:
@@ -161,15 +157,9 @@ data.setdefault("gif_tags", [])
 data.setdefault("vc_state", {})
 
 _seed_gif_tags = [
-    "waifu", "neko", "kawaii", "cute", "smile", "blush", "ecchi", "suggestive",
-    "bikini", "swimsuit", "lingerie", "underwear", "panties", "bra",
-    "thighs", "thick_thighs", "thicc", "legs", "stockings", "thighhighs",
-    "cleavage", "big_breasts", "oppai", "breast_focus", "boobs",
-    "underboob", "sideboob", "cleavage_cutout", "breast_squeeze",
-    "ass", "butt", "big_ass", "ass_focus", "tight_clothes",
-    "maid", "bunny_girl", "catgirl", "kemonomimi", "fox_girl", "tail",
-    "blonde", "brunette", "pink_hair", "long_hair", "short_hair",
-    "twintails", "ponytail", "pigtails", "smiling", "wink"
+    "hentai", "ecchi", "sex", "oral", "anal", "cum", "cumshot", "orgasm",
+    "hardcore", "milf", "mature", "oppai", "ass", "thighs", "blowjob",
+    "pussy", "nude", "lingerie", "stockings", "underboob", "sideboob", "nsfw"
 ]
 
 persisted = _dedupe_preserve_order(data.get("gif_tags", []))
@@ -177,7 +167,7 @@ seed = _dedupe_preserve_order(_seed_gif_tags)
 combined = seed + [t for t in persisted if t not in seed]
 GIF_TAGS = [t for t in _dedupe_preserve_order(combined) if not _tag_is_disallowed(t)]
 if not GIF_TAGS:
-    GIF_TAGS = ["waifu", "ecchi"]
+    GIF_TAGS = ["hentai"]
 
 def save_data():
     try:
@@ -194,15 +184,16 @@ async def autosave_task():
     except Exception as e:
         logger.warning(f"Autosave failed: {e}")
 
-# ====== Provider mapping and tag mapping ======
+# ====== Provider mapping and tag mapping (NSFW) ======
 PROVIDER_TERMS = {
-    "waifu_pics": ["waifu", "neko"],
-    "waifu_im": ["ecchi", "ero", "oppai", "selfies", "uniform", "maid"],
-    "nekos_best": ["neko", "waifu", "kitsune", "husbando"],
-    "danbooru": ["ecchi", "bikini", "swimsuit", "cleavage", "thighs", "ass", "breasts", "panties", "lingerie"],
-    "gelbooru": ["ecchi", "bikini", "swimsuit", "panties", "thighs", "cleavage", "upskirt"],
-    "nekosia": ["catgirl", "foxgirl", "wolfgirl"],
-    "anyanime": ["gif", "png"]
+    "waifu_pics": ["waifu", "neko", "blowjob"],
+    "waifu_im": ["ero", "hentai", "ass", "hmidriff", "oppai", "hthigh", "paizuri", "ecchi", "selfies"],
+    "hmtai": ["hentai", "anal", "ass", "bdsm", "cum", "boobs", "thighs", "pussy", "ahegao", "tentacles"],
+    "nekobot": ["hentai", "hentai_anal", "hass", "hboobs", "hthigh", "paizuri", "tentacle", "pgif"],
+    "nekos_moe": ["hentai", "ecchi", "ero", "oppai", "yuri"],
+    "danbooru": ["hentai", "ecchi", "breasts", "thighs", "panties", "ass", "anal", "oral", "cum"],
+    "gelbooru": ["hentai", "ecchi", "panties", "thighs", "ass", "bikini", "cleavage"],
+    "rule34": ["hentai", "ecchi", "panties", "thighs", "ass", "big_breasts"],
 }
 
 def map_tag_for_provider(provider: str, tag: str) -> str:
@@ -214,7 +205,7 @@ def map_tag_for_provider(provider: str, tag: str) -> str:
                 return p
     if pool:
         return random.choice(pool)
-    return t or "waifu"
+    return t or "hentai"
 
 # ====== Network helper to download with size limit ======
 async def _download_bytes_with_limit(session, url, size_limit=HEAD_SIZE_LIMIT, timeout=REQUEST_TIMEOUT):
@@ -242,15 +233,15 @@ async def _download_bytes_with_limit(session, url, size_limit=HEAD_SIZE_LIMIT, t
             logger.debug(f"GET exception for {url}: {e}")
         return None, None
 
-# ====== Provider fetch implementations (SFW providers only) ======
+# ====== Provider fetch implementations (NSFW providers) ======
 async def fetch_from_waifu_pics(session, positive):
     try:
         category = map_tag_for_provider("waifu_pics", positive)
-        url = f"https://api.waifu.pics/sfw/{quote_plus(category)}"
+        url = f"https://api.waifu.pics/nsfw/{quote_plus(category)}"
         async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
             if resp.status != 200:
                 if DEBUG_FETCH:
-                    logger.debug(f"waifu_pics sfw {category} -> {resp.status}")
+                    logger.debug(f"waifu_pics nsfw {category} -> {resp.status}")
                 return None, None, None
             payload = await resp.json()
             gif_url = payload.get("url") or payload.get("image")
@@ -267,7 +258,7 @@ async def fetch_from_waifu_im(session, positive):
     try:
         q = map_tag_for_provider("waifu_im", positive)
         base = "https://api.waifu.im/search"
-        params = {"included_tags": q, "is_nsfw": "false", "limit": 8}
+        params = {"included_tags": q, "is_nsfw": "true", "limit": 8}
         headers = {}
         if WAIFUIM_API_KEY:
             headers["Authorization"] = f"Bearer {WAIFUIM_API_KEY}"
@@ -289,34 +280,69 @@ async def fetch_from_waifu_im(session, positive):
     except Exception:
         return None, None, None
 
-async def fetch_from_nekos_best(session, positive):
+async def fetch_from_hmtai(session, positive):
     try:
-        q = map_tag_for_provider("nekos_best", positive)
-        url = f"https://nekos.best/api/v2/{quote_plus(q)}?amount=1"
+        category = map_tag_for_provider("hmtai", positive)
+        url = f"https://hmtai.hatsunia.cfd/v2/nsfw/{category}"
         async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
             if resp.status != 200:
-                if DEBUG_FETCH:
-                    logger.debug(f"nekos.best {q} -> {resp.status}")
                 return None, None, None
             payload = await resp.json()
-            results = payload.get("results", [])
-            if not results:
-                return None, None, None
-            r = results[0]
-            gif_url = r.get("url")
+            gif_url = payload.get("url")
             if not gif_url or filename_has_block_keyword(gif_url):
                 return None, None, None
-            if contains_illegal_indicators(json.dumps(r) + " " + (q or "")):
+            if contains_illegal_indicators(json.dumps(payload) + " " + (category or "")):
                 return None, None, None
-            extract_and_add_tags_from_meta(json.dumps(r), GIF_TAGS, data)
-            return gif_url, f"nekos_best_{q}", r
+            extract_and_add_tags_from_meta(json.dumps(payload), GIF_TAGS, data)
+            return gif_url, f"hmtai_{category}", payload
+    except Exception:
+        return None, None, None
+
+async def fetch_from_nekobot(session, positive):
+    try:
+        category = map_tag_for_provider("nekobot", positive)
+        url = f"https://nekobot.xyz/api/image?type={quote_plus(category)}"
+        async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
+            if resp.status != 200:
+                return None, None, None
+            payload = await resp.json()
+            if not payload.get("success"):
+                return None, None, None
+            gif_url = payload.get("message")
+            if not gif_url or filename_has_block_keyword(gif_url):
+                return None, None, None
+            if contains_illegal_indicators(json.dumps(payload) + " " + (category or "")):
+                return None, None, None
+            extract_and_add_tags_from_meta(category, GIF_TAGS, data)
+            return gif_url, f"nekobot_{category}", payload
+    except Exception:
+        return None, None, None
+
+async def fetch_from_nekos_moe(session, positive):
+    try:
+        url = "https://nekos.moe/api/v1/random/image?nsfw=true&count=1"
+        async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
+            if resp.status != 200:
+                return None, None, None
+            payload = await resp.json()
+            images = payload.get("images", [])
+            if not images:
+                return None, None, None
+            img = random.choice(images)
+            img_id = img.get("id")
+            if not img_id:
+                return None, None, None
+            gif_url = f"https://nekos.moe/image/{img_id}.jpg"
+            if contains_illegal_indicators(json.dumps(img)):
+                return None, None, None
+            extract_and_add_tags_from_meta(" ".join(img.get("tags", [])), GIF_TAGS, data)
+            return gif_url, "nekos_moe", img
     except Exception:
         return None, None, None
 
 async def fetch_from_danbooru(session, positive):
     try:
-        blocked_str = " ".join([f"-{b}" for b in BLOCKED_TAGS])
-        tags = f"{positive} rating:questionable {blocked_str} 1girl -rating:explicit".strip()
+        tags = f"{positive} rating:explicit"
         base = "https://danbooru.donmai.us/posts.json"
         params = {"tags": tags, "limit": 20, "random": "true"}
         headers = {}
@@ -344,7 +370,7 @@ async def fetch_from_danbooru(session, positive):
 async def fetch_from_gelbooru(session, positive):
     try:
         blocked_str = " ".join([f"-{b}" for b in BLOCKED_TAGS])
-        tags = f"{positive} rating:questionable {blocked_str} 1girl -rating:explicit".strip()
+        tags = f"{positive} rating:explicit {blocked_str} 1girl".strip()
         base = "https://gelbooru.com/index.php"
         params = {
             "page": "dapi",
@@ -375,52 +401,46 @@ async def fetch_from_gelbooru(session, positive):
     except Exception:
         return None, None, None
 
-# New SFW public providers
-async def fetch_from_nekosia(session, positive):
+async def fetch_from_rule34(session, positive):
     try:
-        category = map_tag_for_provider("nekosia", positive)
-        url = f"https://api.nekosia.cat/api/v1/images/{category}?count=1"
-        async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
+        blocked_str = " ".join([f"-{b}" for b in BLOCKED_TAGS])
+        tags = f"{positive} rating:explicit {blocked_str} 1girl".strip()
+        base = "https://api.rule34.xxx/index.php"
+        params = {
+            "page": "dapi",
+            "s": "post",
+            "q": "index",
+            "json": "1",
+            "tags": tags,
+            "limit": 100
+        }
+        async with session.get(base, params=params, timeout=REQUEST_TIMEOUT) as resp:
             if resp.status != 200:
                 return None, None, None
-            payload = await resp.json()
-            image_info = payload.get("image", {}).get("original", {})
-            gif_url = image_info.get("url")
-            if not gif_url:
+            posts = await resp.json()
+            if not posts or not isinstance(posts, list):
                 return None, None, None
-            tags = payload.get("tags", [])
-            extract_and_add_tags_from_meta(" ".join(tags), GIF_TAGS, data)
-            return gif_url, f"nekosia_{category}", payload
+            post = random.choice(posts)
+            gif_url = post.get("file_url")
+            if not gif_url or filename_has_block_keyword(gif_url):
+                return None, None, None
+            if contains_illegal_indicators(json.dumps(post)):
+                return None, None, None
+            extract_and_add_tags_from_meta(post.get("tags", ""), GIF_TAGS, data)
+            return gif_url, f"rule34_{positive}", post
     except Exception:
         return None, None, None
 
-async def fetch_from_anyanime(session, positive):
-    try:
-        type_choice = map_tag_for_provider("anyanime", positive)
-        url = f"https://any-anime-api.vercel.app/v1/anime/{type_choice}/1"
-        async with session.get(url, timeout=REQUEST_TIMEOUT) as resp:
-            if resp.status != 200:
-                return None, None, None
-            payload = await resp.json()
-            images = payload.get("images", [])
-            if not images:
-                return None, None, None
-            gif_url = random.choice(images)
-            if not gif_url:
-                return None, None, None
-            return gif_url, f"anyanime_{type_choice}", payload
-    except Exception:
-        return None, None, None
-
-# ====== Providers list (SFW) ======
+# ====== Providers list (NSFW) ======
 PROVIDERS = [
-    ("waifu_im", fetch_from_waifu_im, 30),
-    ("danbooru", fetch_from_danbooru, 25),
-    ("nekosia", fetch_from_nekosia, 20),
-    ("gelbooru", fetch_from_gelbooru, 20),
-    ("anyanime", fetch_from_anyanime, 15),
-    ("nekos_best", fetch_from_nekos_best, 15),
-    ("waifu_pics", fetch_from_waifu_pics, 10),
+    ("hmtai", fetch_from_hmtai, 25),
+    ("nekobot", fetch_from_nekobot, 25),
+    ("rule34", fetch_from_rule34, 20),
+    ("waifu_im", fetch_from_waifu_im, 15),
+    ("nekos_moe", fetch_from_nekos_moe, 10),
+    ("danbooru", fetch_from_danbooru, 10),
+    ("gelbooru", fetch_from_gelbooru, 10),
+    ("waifu_pics", fetch_from_waifu_pics, 5),
 ]
 
 def _hash_url(url):
@@ -495,131 +515,167 @@ async def compress_image(image_bytes, target_size=DISCORD_MAX_UPLOAD):
 
 # ====== Embeds + send greeting helper ======
 JOIN_GREETINGS = [
-    "🔥 {display_name} enters — confidence detected.",
-    "✨ {display_name} arrived, and attention followed.",
-    "😈 {display_name} joined — bold move.",
-    "👀 {display_name} just stepped in. Not unnoticed.",
-    "🖤 {display_name} is here. Behave.",
-    "💋 {display_name} joined — interesting choice.",
-    "🕶️ {display_name} walks in like they own it.",
-    "🌒 {display_name} entered quietly. Dangerous.",
-    "⚡ {display_name} arrived with presence.",
-    "🥀 {display_name} joined — don't disappoint.",
-    "🧠 {display_name} stepped in. I'm watching.",
-    "🗝️ {display_name} unlocked the room.",
-    "🔥 {display_name} joined — heat follows.",
-    "👑 {display_name} arrived. Act accordingly.",
-    "🌑 {display_name} stepped into my space.",
-    "💎 {display_name} joined — rare energy.",
-    "🩸 {display_name} arrived. Brave.",
-    "🖤 {display_name} is here. Stay sharp.",
-    "🕯️ {display_name} joined — slow and confident.",
-    "🐍 {display_name} slid in smoothly.",
-    "🌙 {display_name} arrived under quiet watch.",
-    "🧿 {display_name} joined. I see you.",
-    "🔮 {display_name} appeared — expected.",
-    "🪶 {display_name} stepped in lightly.",
-    "🎭 {display_name} arrived. Masks on.",
-    "🩶 {display_name} joined — calm energy.",
-    "🔥 {display_name} entered. Control yourself.",
-    "🗝️ {display_name} found the door.",
-    "👁️ {display_name} joined — focus locked.",
-    "🌫️ {display_name} drifted in smoothly.",
-    "🧊 {display_name} arrived cool and composed.",
-    "🖤 {display_name} joined — noticed immediately.",
-    "⚖️ {display_name} entered. Balance shifts.",
-    "🐺 {display_name} joined alone. Respect.",
-    "🌘 {display_name} arrived quietly.",
-    "💼 {display_name} stepped in professionally.",
-    "🕸️ {display_name} entered the web.",
-    "🔥 {display_name} joined — tension rises.",
-    "🪞 {display_name} arrived. Look sharp.",
-    "🧠 {display_name} joined — think carefully.",
-    "🖤 {display_name} entered. Eyes on you.",
-    "🩸 {display_name} joined — bold timing.",
-    "🌑 {display_name} stepped inside.",
-    "💋 {display_name} arrived — tempting.",
-    "🕶️ {display_name} joined with style.",
-    "🔥 {display_name} entered — don't blink.",
-    "👑 {display_name} joined. Hold yourself well.",
-    "🌙 {display_name} arrived under watchful eyes.",
-    "🖤 {display_name} stepped in confidently.",
-    "⚡ {display_name} joined — energy felt.",
-    "🗝️ {display_name} crossed the threshold.",
-    "😈 {display_name} arrived — curious choice.",
-    "🧿 {display_name} joined. Observed.",
-    "🔥 {display_name} entered — composure tested.",
-    "🩶 {display_name} joined quietly.",
-    "👀 {display_name} arrived. I noticed.",
-    "🌒 {display_name} stepped in — interesting.",
-    "🖤 {display_name} joined. Stay aware."
+    "🌸 {display_name} sashays into the scene — waifu energy rising!",
+    "✨ {display_name} arrived and the room got a whole lot warmer.",
+    "🔥 {display_name} joined — clutch your hearts (and waifus).",
+    "💫 {display_name} appears — the waifu meter spikes.",
+    "🍑 {display_name} walked in — cheeks feeling watched.",
+    "😏 {display_name} entered — someone brought snacks and thighs.",
+    "🎀 {display_name} steps in — cute, spicy, and a little extra.",
+    "🩷 {display_name} joined — cleavage alert in 3...2...1.",
+    "🌙 {display_name} arrives — moonlight + waifu vibes.",
+    "🦊 {display_name} has joined — foxiness overload.",
+    "💃 {display_name} joined — shake it, waifu style.",
+    "🎴 {display_name} appears — draw that lucky card, baby.",
+    "🍡 {display_name} came — sweet, tempting, and blushing.",
+    "🌶️ {display_name} arrived — a little spice never hurt.",
+    "🪩 {display_name} joined — ready to party and flirt.",
+    "👑 {display_name} enters — royalty of the flirty league.",
+    "🌺 {display_name} joined — flowers + flirts incoming.",
+    "🍑 Thicc vibes as {display_name} arrives.",
+    "✨ Stars twinkle — {display_name} is here to slay.",
+    "🥂 {display_name} has entered — cheers to the waifu life.",
+    "🫠 {display_name} joined — melting hearts left and right.",
+    "🎯 {display_name} arrived — hit the target of spiciness.",
+    "🧋 {display_name} stepped in — sweet bubble tea energy.",
+    "🏮 {display_name} joins — festival of flirty faces.",
+    "🫦 {display_name} entered — pouty lips and big eyes.",
+    "🎐 {display_name} arrives — wind chimes and winks.",
+    "🌟 {display_name} joined — glitter and glances.",
+    "🛸 {display_name} beamed down — alien waifu confirmed.",
+    "🌈 {display_name} arrives — color me smitten.",
+    "🍒 {display_name} showed up — cherry cheeks and smiles.",
+    "🪄 {display_name} joined — magic of a thousand blushes.",
+    "🧸 {display_name} enters — soft hugs and soft waifus.",
+    "💌 {display_name} arrived — a love letter in motion.",
+    "🔮 {display_name} joined — destiny's spicy twist.",
+    "🕊️ {display_name} appears — gentle flirts incoming.",
+    "📸 {display_name} walks in — strike a pose, darling.",
+    "🥳 {display_name} joined — confetti, smiles, and thigh-highs.",
+    "🧿 {display_name} arrived — protective charm, seductive grin.",
+    "🏖️ {display_name} joins — beach bikini and sun-kissed waifu.",
+    "🚀 {display_name} enters — lift off to flirt space.",
+    "🎶 {display_name} joined — soundtrack: heartbeat & blush.",
+    "🍯 {display_name} walks in — sticky-sweet charm detected.",
+    "🧁 {display_name} joined — sugar-coated shenanigans.",
+    "💎 {display_name} arrives — gem-bright and cheeky.",
+    "🩰 {display_name} joined — tutu twirls and coy winks.",
+    "🦄 {display_name} enters — magical waifu shimmer.",
+    "🌊 {display_name} arrives — waves of flirtation.",
+    "🍓 {display_name} joined — strawberry-sweet smiles.",
+    "🎈 {display_name} appears — balloon pop of attention.",
+    "🌿 {display_name} entered — herb-scented flirty breeze.",
+    "🧩 {display_name} joined — puzzlingly cute moves.",
+    "🧬 {display_name} arrived — genetically optimized charm.",
+    "🌓 {display_name} joins — half-moon, full tease.",
+    "📚 {display_name} enters — scholarly seduction.",
+    "🏵️ {display_name} arrived — floral blush and mischief.",
+    "🛁 {display_name} joined — steam, suds, and soft glances.",
+    "🧨 {display_name} appears — explosive cuteness.",
+    "🦋 {display_name} joined — fluttering lashes and coy smiles.",
+    "🥀 {display_name} enters — rosy petals and low-key spice.",
+    "🍫 {display_name} arrived — chocolatey charm unlocked.",
+    "🍷 {display_name} joined — sip, smile, sway.",
+    "🪙 {display_name} appears — a coin-flip of choices: flirt or tease?",
+    "🧭 {display_name} arrived — compass points to cute.",
+    "🪴 {display_name} joined — potted waifu energy.",
+    "🗝️ {display_name} enters — key to your heart (maybe!).",
+    "🛍️ {display_name} arrived — shopping bags full of sass.",
+    "🧶 {display_name} joins — knitted charm and warm hugs.",
+    "🧥 {display_name} entered — coat-swathe and smolder.",
+    "🩸 {display_name} joined — whisper of dramatic flair.",
+    "🪞 {display_name} appears — reflection looks better today.",
+    "🖤 {display_name} arrived — mysterious and alluring.",
+    "💐 {display_name} joined — a bouquet of winks.",
+    "🍀 {display_name} enters — lucky charm energy.",
+    "🛹 {display_name} arrived — skater flip and flirt.",
+    "🛼 {display_name} joins — roller-disco tease.",
+    "🕶️ {display_name} entered — sunglasses, smiles, sass.",
+    "📯 {display_name} arrived — the trumpets of attention!",
+    "🔔 {display_name} joined — ding-ding! look here!",
+    "🎤 {display_name} enters — sing, sway, seduce.",
+    "⛩️ {display_name} joined — torii gate to waifu heaven.",
+    "🏮 {display_name} appears — lantern-lit flirtation.",
+    "🧚 {display_name} joined — fairy winks and mischief.",
+    "🌸 {display_name} steps in — blossom & blush combo.",
+    "😽 {display_name} joined — cat-like charm engaged.",
+    "🥂 {display_name} arrived — cheers to cheeky times.",
+    "🩰 {display_name} steps in — ballet blush style.",
+    "🧋 {display_name} walked in — boba and flirty vibes.",
+    "🪄 {display_name} arrived — spellbound cuteness."
 ]
-while len(JOIN_GREETINGS) < 60:
-    JOIN_GREETINGS.append(random.choice(JOIN_GREETINGS))
 
 LEAVE_GREETINGS = [
-    "🌙 {display_name} slips away — silence lingers.",
-    "🖤 {display_name} left. I noticed.",
-    "🌑 {display_name} disappeared quietly.",
-    "👀 {display_name} is gone. Remembered.",
-    "🕯️ {display_name} exited — calm choice.",
-    "😈 {display_name} left already?",
-    "🌫️ {display_name} drifted out.",
-    "🧠 {display_name} stepped away. Thinking?",
-    "🖤 {display_name} vanished smoothly.",
-    "🌒 {display_name} left under watch.",
-    "🗝️ {display_name} closed the door.",
-    "🩶 {display_name} exited calmly.",
-    "🕶️ {display_name} slipped out unnoticed.",
-    "🌙 {display_name} faded into the night.",
-    "🔥 {display_name} left — heat cools.",
-    "🧿 {display_name} exited. Observed.",
-    "🖤 {display_name} stepped away.",
-    "🕸️ {display_name} escaped the web.",
-    "👑 {display_name} left with composure.",
-    "🌑 {display_name} disappeared.",
-    "💎 {display_name} exited — rare move.",
-    "🩸 {display_name} left boldly.",
-    "🧠 {display_name} walked away quietly.",
-    "🌫️ {display_name} slipped into silence.",
-    "🖤 {display_name} is gone for now.",
-    "🌘 {display_name} left without a sound.",
-    "⚖️ {display_name} exited — balance restored.",
-    "🕯️ {display_name} stepped out.",
-    "👁️ {display_name} left. Not forgotten.",
-    "🌙 {display_name} vanished softly.",
-    "🖤 {display_name} exited confidently.",
-    "🔥 {display_name} left — tension fades.",
-    "🧊 {display_name} stepped away coolly.",
-    "🕶️ {display_name} left with style.",
-    "🧿 {display_name} exited. Noted.",
-    "🌑 {display_name} slipped out quietly.",
-    "🩶 {display_name} walked away calmly.",
-    "🕸️ {display_name} escaped.",
-    "👀 {display_name} left — watched.",
-    "🖤 {display_name} disappeared smoothly.",
-    "🌒 {display_name} stepped away.",
-    "🔥 {display_name} exited — control remains.",
-    "🧠 {display_name} left thoughtfully.",
-    "🕯️ {display_name} faded out.",
-    "🌙 {display_name} slipped into the dark.",
-    "🖤 {display_name} left. Silence follows.",
-    "🧿 {display_name} exited cleanly.",
-    "🩸 {display_name} walked away.",
-    "🌑 {display_name} vanished again.",
-    "🕶️ {display_name} exited quietly.",
-    "👑 {display_name} left with grace.",
-    "🖤 {display_name} stepped out calmly.",
-    "🌫️ {display_name} dissolved into quiet.",
-    "🔥 {display_name} left — eyes linger.",
-    "🧠 {display_name} stepped away.",
-    "🌙 {display_name} exited softly.",
-    "🖤 {display_name} gone — remembered.",
-    "👀 {display_name} left. Not ignored."
+    "🌙 {display_name} drifts away — the moon hushes a little.",
+    "🍃 {display_name} fades out — petals fall where they once stood.",
+    "💫 {display_name} slips away — stardust in their wake.",
+    "🥀 {display_name} leaves — a blush left behind.",
+    "🫶 {display_name} departed — hands empty, hearts full.",
+    "🪄 {display_name} vanished — the magic took them home.",
+    "🍯 {display_name} left — sticky-sweet memories remain.",
+    "🧸 {display_name} walked off — soft hugs lost a bearer.",
+    "🫠 {display_name} logged off — meltdown of cuteness over.",
+    "🎴 {display_name} leaves — fortune says 'see you soon'.",
+    "🎈 {display_name} floated away — pop! gone.",
+    "🚀 {display_name} took off — orbiting elsewhere now.",
+    "🏖️ {display_name} left — headed to sunny shores.",
+    "🍓 {display_name} walked off — strawberry smiles left behind.",
+    "🎀 {display_name} departs — ribbon untied, wink kept.",
+    "🪩 {display_name} left — disco lights dim a bit.",
+    "🌺 {display_name} leaves — trail of petals.",
+    "🦊 {display_name} slinked away — fox-like mystery continues.",
+    "🕊️ {display_name} flew off — gentle and graceful.",
+    "📸 {display_name} left — last snapshot captured the grin.",
+    "🧁 {display_name} dipped out — frosting still warm.",
+    "🔮 {display_name} vanished — fate will meet again.",
+    "🪞 {display_name} walked away — mirror shows a smile.",
+    "🍷 {display_name} left — glass half-empty of flirtation.",
+    "🧭 {display_name} left — compass points elsewhere.",
+    "🧶 {display_name} departed — yarn untangles softly.",
+    "🩰 {display_name} leaves — tutus and goodbyes.",
+    "🛁 {display_name} left — steam cleared the room.",
+    "🦄 {display_name} galloped off — mythical and missed.",
+    "📚 {display_name} left — story paused mid-page.",
+    "🍫 {display_name} faded — cocoa-sweet exit.",
+    "🫦 {display_name} stepped away — pout still in the air.",
+    "🌊 {display_name} drifted off — tide took them.",
+    "🎶 {display_name} left — song fades but hum remains.",
+    "🧿 {display_name} departed — charm still glowing.",
+    "🏮 {display_name} left — lanterns dim.",
+    "🪴 {display_name} stepped away — potted bliss remains.",
+    "🗝️ {display_name} left — key placed down gently.",
+    "⛩️ {display_name} left the shrine — prayers kept.",
+    "🧚 {display_name} fluttered away — fairy dust lingers.",
+    "🖤 {display_name} left — mysterious silence follows.",
+    "🌿 {display_name} departed — green hush in the air.",
+    "🛍️ {display_name} left — bags full of mischief.",
+    "📯 {display_name} rode off — trumpet call dwindles.",
+    "🪙 {display_name} vanished — luck rolls onward.",
+    "🪄 {display_name} left — spell undone.",
+    "😽 {display_name} slipped away — catlike grace retained.",
+    "🎯 {display_name} left — target missed this time.",
+    "🥂 {display_name} left — toast to next time.",
+    "🧥 {display_name} left — coat taken, glances kept.",
+    "🛹 {display_name} skated off — kickflip and goodbye.",
+    "🛼 {display_name} rolled away — rollerbeats fade.",
+    "🕶️ {display_name} left — shades down and gone.",
+    "🔔 {display_name} departed — bell tolls faintly.",
+    "📸 {display_name} left — last frame a smirk.",
+    "🪙 {display_name} left — coin flicked into the void.",
+    "🧩 {display_name} walked off — puzzle missing a piece.",
+    "🪞 {display_name} left — reflection smiles alone.",
+    "🌸 {display_name} drifted away — petals to the wind.",
+    "💌 {display_name} left — letter sealed and mailed.",
+    "🏵️ {display_name} departed — floral farewell.",
+    "🧿 {display_name} left — charm still hums softly.",
+    "🧋 {display_name} left — last bubble popped.",
+    "🍒 {display_name} left — cherries still on the plate.",
+    "🍡 {display_name} walked away — dango leftover.",
+    "🧨 {display_name} vanished — sparkles died down.",
+    "🛏️ {display_name} left — nap time continues elsewhere.",
+    "🪶 {display_name} left — feather trails behind.",
+    "🛸 {display_name} left — alien waifu gone."
 ]
-while len(LEAVE_GREETINGS) < 60:
-    LEAVE_GREETINGS.append(random.choice(LEAVE_GREETINGS))
-
 async def send_greeting_with_image_embed(channel, session, greeting_text, image_url, member, send_to_dm=None):
     try:
         image_bytes, content_type = await _download_bytes_with_limit(session, image_url)
@@ -638,16 +694,16 @@ async def send_greeting_with_image_embed(channel, session, greeting_text, image_
         elif "webp" in image_url.lower() or (content_type and "webp" in content_type):
             ext = ".webp"
 
-        filename = f"sfw{ext}"
+        filename = f"nsfw{ext}"
         file = discord.File(io.BytesIO(image_bytes), filename=filename)
 
         embed = discord.Embed(
             description=greeting_text,
-            color=discord.Color.from_rgb(255, 182, 193)
+            color=discord.Color.from_rgb(220, 53, 69)
         )
         embed.set_author(name=member.display_name, icon_url=getattr(member.display_avatar, "url", None))
         embed.set_image(url=f"attachment://{filename}")
-        embed.set_footer(text="SFW Bot")
+        embed.set_footer(text="NSFW Bot")
 
         await channel.send(embed=embed, file=file)
 
@@ -656,11 +712,11 @@ async def send_greeting_with_image_embed(channel, session, greeting_text, image_
                 dm_file = discord.File(io.BytesIO(image_bytes), filename=filename)
                 dm_embed = discord.Embed(
                     description=greeting_text,
-                    color=discord.Color.from_rgb(255, 182, 193)
+                    color=discord.Color.from_rgb(46, 204, 113)
                 )
                 dm_embed.set_author(name=member.display_name, icon_url=getattr(member.display_avatar, "url", None))
                 dm_embed.set_image(url=f"attachment://{filename}")
-                dm_embed.set_footer(text="SFW Bot")
+                dm_embed.set_footer(text="NSFW Bot")
                 await send_to_dm.send(embed=dm_embed, file=dm_file)
             except Exception as e:
                 logger.warning(f"Could not DM: {e}")
@@ -757,8 +813,7 @@ async def on_ready():
     logger.info(f"Logged in as {bot.user}")
     autosave_task.start()
     check_vc.start()
-    for guild in bot.guilds:
-        await update_bot_vc_position(guild)
+    await join_voice_channel()
 
 async def join_voice_channel():
     await bot.wait_until_ready()
@@ -788,59 +843,72 @@ async def check_vc_connection():
 
 @bot.event
 async def on_voice_state_update(member, before, after):
-    if member.bot:
+    if member.id == bot.user.id:
         return
 
-    guild = member.guild
-    before_vc = before.channel
-    after_vc = after.channel
+    if before.channel is None and after.channel is not None:
+        if after.channel.id in VC_IDS:
+            channel = bot.get_channel(VC_CHANNEL_ID)
+            if channel:
+                try:
+                    greeting = random.choice(JOIN_GREETINGS).format(display_name=member.display_name)
+                    async with aiohttp.ClientSession() as session:
+                        gif_url, source, meta = await fetch_random_gif(session, member.id)
+                        if gif_url:
+                            await send_greeting_with_image_embed(channel, session, greeting, gif_url, member, send_to_dm=member)
+                        else:
+                            await channel.send(greeting)
+                except Exception as e:
+                    logger.error(f"Failed to send join greeting: {e}")
 
-    before_in_monitored = before_vc and before_vc.id in VC_IDS
-    after_in_monitored = after_vc and after_vc.id in VC_IDS
+    elif before.channel is not None and after.channel is None:
+        if before.channel.id in VC_IDS:
+            channel = bot.get_channel(VC_CHANNEL_ID)
+            if channel:
+                try:
+                    leave_msg = random.choice(LEAVE_GREETINGS).format(display_name=member.display_name)
+                    async with aiohttp.ClientSession() as session:
+                        gif_url, source, meta = await fetch_random_gif(session, member.id)
+                        if gif_url:
+                            await send_greeting_with_image_embed(channel, session, leave_msg, gif_url, member, send_to_dm=member)
+                        else:
+                            await channel.send(leave_msg)
+                except Exception as e:
+                    logger.error(f"Failed to send leave greeting: {e}")
 
-    if after_in_monitored and (not before_in_monitored or before_vc != after_vc):
-        channel = bot.get_channel(VC_CHANNEL_ID)
-        if channel:
-            try:
-                greeting = random.choice(JOIN_GREETINGS).format(display_name=member.display_name)
-                async with aiohttp.ClientSession() as session:
-                    gif_url, source, meta = await fetch_random_gif(session, member.id)
-                    if gif_url:
-                        await send_greeting_with_image_embed(channel, session, greeting, gif_url, member, send_to_dm=member)
-                    else:
-                        await channel.send(greeting)
-            except Exception as e:
-                logger.error(f"Failed to send join greeting: {e}")
-
-        await asyncio.sleep(0.3)
-        await update_bot_vc_position(guild, target_channel=after_vc)
-        return
-
-    if before_in_monitored and (not after_in_monitored or before_vc != after_vc):
-        channel = bot.get_channel(VC_CHANNEL_ID)
-        if channel:
-            try:
-                leave_msg = random.choice(LEAVE_GREETINGS).format(display_name=member.display_name)
-                async with aiohttp.ClientSession() as session:
-                    gif_url, source, meta = await fetch_random_gif(session, member.id)
-                    if gif_url:
-                        await send_greeting_with_image_embed(channel, session, leave_msg, gif_url, member, send_to_dm=member)
-                    else:
-                        await channel.send(leave_msg)
-            except Exception as e:
-                logger.error(f"Failed to send leave greeting: {e}")
-
-        await asyncio.sleep(0.3)
-        await update_bot_vc_position(guild)
-
-@tasks.loop(seconds=30)
+@tasks.loop(seconds=120)
 async def check_vc():
-    for guild in bot.guilds:
-        await update_bot_vc_position(guild)
+    for vc_id in VC_IDS:
+        vc = bot.get_channel(vc_id)
+        if not vc or not isinstance(vc, discord.VoiceChannel):
+            continue
+
+        if len(vc.members) > 1:
+            channel = bot.get_channel(VC_CHANNEL_ID)
+            if channel:
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        gif_url, source, meta = await fetch_random_gif(session)
+                        if gif_url:
+                            image_bytes, content_type = await _download_bytes_with_limit(session, gif_url)
+                            if image_bytes:
+                                if len(image_bytes) > DISCORD_MAX_UPLOAD:
+                                    image_bytes = await compress_image(image_bytes)
+                                if image_bytes and len(image_bytes) <= DISCORD_MAX_UPLOAD:
+                                    ext = ".jpg"
+                                    if "gif" in gif_url.lower() or (content_type and "gif" in content_type):
+                                        ext = ".gif"
+                                    elif "png" in gif_url.lower() or (content_type and "png" in content_type):
+                                        ext = ".png"
+                                    filename = f"nsfw{ext}"
+                                    file = discord.File(io.BytesIO(image_bytes), filename=filename)
+                                    await channel.send(file=file)
+                except Exception as e:
+                    logger.error(f"Failed to send in VC check: {e}")
 
 # ====== Commands ======
 @bot.command()
-async def sfw(ctx):
+async def nsfw(ctx):
     async with aiohttp.ClientSession() as session:
         gif_url, source, meta = await fetch_random_gif(session, ctx.author.id)
         if gif_url:
@@ -855,13 +923,13 @@ async def sfw(ctx):
                             ext = ".gif"
                         elif "png" in gif_url.lower() or (content_type and "png" in content_type):
                             ext = ".png"
-                        filename = f"sfw{ext}"
+                        filename = f"nsfw{ext}"
                         file = discord.File(io.BytesIO(image_bytes), filename=filename)
                         await ctx.send(file=file)
                         return
             except Exception:
                 pass
-        await ctx.send("Failed to fetch SFW content. Try again.")
+        await ctx.send("Failed to fetch NSFW content. Try again.")
 
 # ====== Run ======
 if not TOKEN:
